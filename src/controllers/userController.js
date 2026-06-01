@@ -2,17 +2,48 @@ import prisma from "../lib/prisma.js";
 import bcrypt from "bcryptjs";
 
 /**
- * CREATE USER (OWNER ONLY)
+ * GET ALL USERS (store scoped)
+ */
+export const getUsers = async (req, res) => {
+  try {
+    const users = await prisma.user.findMany({
+      where: { storeId: req.user.storeId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json(users);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch users" });
+  }
+};
+
+/**
+ * CREATE USER
  */
 export const createUser = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
 
-    const exists = await prisma.user.findUnique({
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "Name, email, and password are required",
+      });
+    }
+
+    const existing = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (exists) {
+    if (existing) {
       return res.status(400).json({ message: "User already exists" });
     }
 
@@ -23,12 +54,20 @@ export const createUser = async (req, res) => {
         name,
         email,
         passwordHash,
-        role,
+        role: role || "CASHIER",
         storeId: req.user.storeId,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
       },
     });
 
-    res.json(user);
+    res.status(201).json(user);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to create user" });
@@ -36,53 +75,43 @@ export const createUser = async (req, res) => {
 };
 
 /**
- * GET USERS (OWNER ONLY)
- */
-export const getUsers = async (req, res) => {
-  const users = await prisma.user.findMany({
-    where: { storeId: req.user.storeId },
-    orderBy: { createdAt: "desc" },
-  });
-
-  res.json(users);
-};
-
-/**
- * UPDATE USER ROLE / STATUS
+ * UPDATE USER
  */
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { role, isActive } = req.body;
 
-    const updated = await prisma.user.update({
-      where: { id },
-      data: {
-        role,
-        isActive,
+    const user = await prisma.user.update({
+      where: {
+        id,
+        storeId: req.user.storeId,
       },
+      data: req.body,
     });
 
-    res.json(updated);
+    res.json(user);
   } catch (err) {
-    res.status(500).json({ message: "Update failed" });
+    console.error(err);
+    res.status(500).json({ message: "Failed to update user" });
   }
 };
 
 /**
- * DELETE (SOFT DISABLE)
+ * DELETE USER
  */
 export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await prisma.user.update({
-      where: { id },
-      data: { isActive: false },
+    await prisma.user.delete({
+      where: {
+        id,
+      },
     });
 
-    res.json({ message: "User disabled" });
+    res.json({ message: "User deleted" });
   } catch (err) {
-    res.status(500).json({ message: "Delete failed" });
+    console.error(err);
+    res.status(500).json({ message: "Failed to delete user" });
   }
 };

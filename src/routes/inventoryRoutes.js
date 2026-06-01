@@ -31,18 +31,48 @@ router.post("/adjust", protect, authorize("OWNER"), async (req, res) => {
 });
 
 router.get("/stock/:productId", protect, async (req, res) => {
-  const movements = await prisma.inventoryMovement.findMany({
-    where: { productId: req.params.productId },
-  });
+  try {
+    const movements = await prisma.inventoryMovement.findMany({
+      where: {
+        productId: req.params.productId,
+      },
+    });
 
-  const stock = movements.reduce((acc, m) => {
-    if (m.type === "IN" || m.type === "SALE") {
-      return acc + m.quantity;
+    let stock = 0;
+
+    for (const m of movements) {
+      if (m.type === "IN") stock += m.quantity;
+      if (m.type === "SALE") stock -= m.quantity;
+      if (m.type === "ADJUSTMENT") stock += m.quantity;
     }
-    return acc - m.quantity;
-  }, 0);
 
-  res.json({ stock });
+    res.json({ stock });
+  } catch (err) {
+    res.status(500).json({ message: "Stock calculation failed" });
+  }
+});
+
+router.get("/movements", protect, async (req, res) => {
+  try {
+    const movements = await prisma.inventoryMovement.findMany({
+      where: {
+        product: {
+          storeId: req.user.storeId,
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      include: {
+        product: true,
+      },
+    });
+
+    res.json(movements);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch movements" });
+  }
 });
 
 export default router;

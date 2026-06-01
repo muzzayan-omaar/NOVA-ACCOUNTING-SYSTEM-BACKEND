@@ -3,7 +3,7 @@ import http from "http";
 import { Server } from "socket.io";
 import cors from "cors";
 
-import app from "./src/app.js"; // 👈 IMPORT YOUR REAL APP
+import app from "./src/app.js"; 
 
 const server = http.createServer(app);
 

@@ -132,6 +132,10 @@ router.post("/", protect, async (req, res) => {
       productIds,
     });
 
+    io.emit("dashboard:update", {
+  storeId: req.user.storeId,
+});
+
     res.json(sale);
 
   } catch (err) {
@@ -194,5 +198,131 @@ router.get("/dashboard", protect, async (req, res) => {
     res.status(500).json({ message: "Failed to load dashboard" });
   }
 });
+
+router.get("/", protect, async (req, res) => {
+  try {
+    const { from, to, cashierId } = req.query;
+
+    const where = {
+      storeId: req.user.storeId,
+    };
+
+    if (cashierId) {
+      where.userId = cashierId;
+    }
+
+    if (from && to) {
+      where.createdAt = {
+        gte: new Date(from),
+        lte: new Date(to),
+      };
+    }
+
+    const sales = await prisma.sale.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            role: true,
+          },
+        },
+        saleItems: {
+          include: {
+            product: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    res.json(sales);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch sales" });
+  }
+});
+router.get("/receipts", protect, async (req, res) => {
+  try {
+    const sales = await prisma.sale.findMany({
+      where: { storeId: req.user.storeId },
+      include: {
+        user: {
+          select: { id: true, name: true },
+        },
+        saleItems: {
+          include: {
+            product: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    res.json(sales);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load receipts" });
+  }
+});
+
+
+
+router.get("/receipts/:id", protect, async (req, res) => {
+  try {
+    const sale = await prisma.sale.findFirst({
+      where: {
+        id: req.params.id,
+        storeId: req.user.storeId,
+      },
+      include: {
+        user: true,
+        saleItems: {
+          include: {
+            product: true,
+          },
+        },
+      },
+    });
+
+    if (!sale) {
+      return res.status(404).json({ message: "Receipt not found" });
+    }
+
+    res.json(sale);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch receipt" });
+  }
+});
+
+router.get("/:id", protect, async (req, res) => {
+  try {
+    const sale = await prisma.sale.findUnique({
+      where: { id: req.params.id },
+      include: {
+        user: true,
+        saleItems: {
+          include: { product: true },
+        },
+      },
+    });
+
+    if (!sale) {
+      return res.status(404).json({ message: "Sale not found" });
+    }
+
+    res.json(sale);
+  } catch (err) {
+    res.status(500).json({ message: "Error fetching sale" });
+  }
+});
+
+
 
 export default router;

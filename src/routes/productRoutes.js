@@ -46,11 +46,17 @@ router.post("/", protect, authorize("OWNER", "MANAGER"), async (req, res) => {
 });
 
 router.get("/", protect, async (req, res) => {
-  const products = await prisma.product.findMany({
-    where: { storeId: req.user.storeId },
-  });
+  try {
+    const products = await prisma.product.findMany({
+      where: { storeId: req.user.storeId },
+      orderBy: { createdAt: "desc" },
+    });
 
-  res.json(products);
+    res.json(products);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch products" });
+  }
 });
 
 router.put("/:id", protect, authorize("OWNER", "MANAGER"), async (req, res) => {
@@ -76,6 +82,21 @@ router.delete("/:id", protect, authorize("OWNER"), async (req, res) => {
   });
 
   res.json({ message: "Product deleted" });
+});
+
+router.get("/low-stock", protect, async (req, res) => {
+  try {
+    const products = await prisma.product.findMany({
+      where: {
+        storeId: req.user.storeId,
+        stockQuantity: { lte: 5 },
+      },
+    });
+
+    res.json(products);
+  } catch (err) {
+    res.status(500).json({ message: "Low stock error" });
+  }
 });
 
 export default router;
